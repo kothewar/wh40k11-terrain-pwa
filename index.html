@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="40k11地形判定">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+<title>Warhammer 40,000 11版 地形・隠密状態（Hidden）・遮蔽物ボーナス（Benefit of Cover） 判定</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Serif+JP:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d1117; --bg2:#111722; --panel:#171f2b; --panel2:#1d2736; --line:#2c3a4f;
+  --ink:#eef2f7; --muted:#a7b4c6; --faint:#7e8da1;
+  --amber:#e9b44c; --amber-ink:#1a1405;
+  --teal:#3ec6a7; --teal-bg:#0f2e28;
+  --red:#f0716b; --red-bg:#351a1c;
+  --blue:#6cb3f5; --blue-bg:#152a42;
+  --radius:16px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:
+    radial-gradient(900px 480px at 85% -10%, rgba(233,180,76,.10), transparent 60%),
+    radial-gradient(700px 500px at -10% 30%, rgba(108,179,245,.07), transparent 60%),
+    var(--bg);
+  color:var(--ink);
+  font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+  line-height:1.65;
+  padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1060px;margin:0 auto;padding:18px 16px 56px}
+
+/* premise */
+.premise{
+  border:1px solid var(--line); border-left:4px solid var(--amber);
+  background:linear-gradient(180deg,var(--panel2),var(--panel));
+  border-radius:var(--radius); padding:14px 16px; margin-bottom:14px;
+}
+.premise h1{font-family:"Noto Serif JP",serif;font-size:1.18rem;margin:0 0 4px;letter-spacing:.02em}
+.premise p{margin:0;color:var(--muted);font-size:.92rem}
+.premise strong{color:var(--amber)}
+
+/* tabs */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;position:sticky;top:8px;z-index:20}
+.tabs button{
+  min-height:52px;border-radius:14px;border:1px solid var(--line);
+  background:rgba(23,31,43,.94);color:var(--muted);font-weight:700;font-size:1rem;
+  backdrop-filter:blur(6px);
+}
+.tabs button[aria-selected="true"]{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
+.tabs button:focus-visible,.opt:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+/* wizard layout */
+.wizard-grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:860px){.wizard-grid{grid-template-columns:minmax(0,1fr) 300px;align-items:start}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+@media(max-width:520px){.card{padding:16px 14px}}
+
+/* mini chart */
+.minichart h2,.history h2{font-size:.85rem;margin:0 0 10px;color:var(--muted);letter-spacing:.08em}
+.stages{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.stage{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:5px 10px;border-radius:999px;border:1px solid var(--line);
+  color:var(--faint);font-size:.8rem;font-weight:700;background:var(--bg2);
+}
+.stage .dot{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
+.stage.done{color:var(--teal);border-color:#24584c}
+.stage.done .dot{background:var(--teal)}
+.stage.now{color:var(--amber-ink);background:var(--amber);border-color:var(--amber)}
+.stage.now .dot{background:var(--amber-ink)}
+.stage.skip{opacity:.42;text-decoration:line-through}
+.stage-arrow{color:var(--faint);font-size:.75rem}
+.side{display:grid;gap:14px}
+.history ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.history li{font-size:.86rem;color:var(--muted);border-bottom:1px dashed var(--line);padding-bottom:7px}
+.history li:last-child{border-bottom:none;padding-bottom:0}
+.history b{color:var(--ink);font-weight:700}
+.history .empty{color:var(--faint);font-size:.88rem}
+
+/* question */
+.progress-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+.progress-label{font-size:.85rem;color:var(--muted);font-weight:700}
+.progress-label .qnum{color:var(--amber);font-size:1.05rem}
+.progress-track{height:8px;border-radius:99px;background:var(--bg2);border:1px solid var(--line);overflow:hidden;margin-bottom:18px}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--amber),#f3cd7e);border-radius:99px;transition:width .35s ease}
+.q-kicker{font-size:.8rem;font-weight:900;letter-spacing:.14em;color:var(--amber);margin:0 0 6px}
+.q-title{font-family:"Noto Serif JP",serif;font-size:1.42rem;line-height:1.45;margin:0 0 8px}
+.q-sub{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.q-note{
+  background:var(--blue-bg);border:1px solid #274a6e;border-radius:12px;
+  padding:10px 13px;font-size:.9rem;color:#cfe5fb;margin:0 0 16px;
+}
+.q-note strong{color:#fff}
+.options{display:grid;gap:10px}
+.opt{
+  text-align:left;width:100%;min-height:60px;
+  background:var(--panel2);border:1.5px solid var(--line);border-radius:14px;
+  color:var(--ink);padding:13px 15px;display:flex;gap:12px;align-items:flex-start;
+  transition:border-color .15s, background .15s, transform .1s;
+}
+.opt:hover{border-color:var(--amber)}
+.opt:active{transform:scale(.99)}
+.opt .mark{
+  flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--faint);
+  display:grid;place-items:center;font-size:.8rem;font-weight:900;color:var(--muted);margin-top:2px;
+}
+.opt.selected{border-color:var(--amber);background:#2a2415}
+.opt.selected .mark{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.opt .opt-label{font-weight:700;font-size:1.02rem;line-height:1.5}
+.opt .opt-desc{display:block;color:var(--muted);font-size:.88rem;font-weight:400;margin-top:2px;line-height:1.55}
+.opt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.opt-grid .opt{justify-content:center;text-align:center;min-height:64px;align-items:center}
+.opt-grid .opt-label{font-size:1.35rem;font-weight:900}
+@media(max-width:420px){.opt-grid{grid-template-columns:repeat(3,1fr)}}
+
+/* distance inputs */
+.override{margin-top:18px;border-top:1px dashed var(--line);padding-top:16px}
+.override h3{margin:0 0 4px;font-size:.95rem}
+.override p{margin:0 0 12px;color:var(--muted);font-size:.88rem}
+.override-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+@media(max-width:520px){.override-grid{grid-template-columns:1fr}}
+.field label{display:block;font-size:.85rem;font-weight:700;color:var(--muted);margin-bottom:5px}
+.field input{
+  width:100%;min-height:52px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--bg2);color:var(--ink);font-size:1.1rem;padding:8px 12px;
+}
+.field .hint{font-size:.78rem;color:var(--faint);margin-top:4px}
+.form-error{color:var(--red);font-size:.9rem;font-weight:700;margin:8px 0 0;min-height:1.2em}
+
+/* nav buttons */
+.navrow{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+.btn{
+  min-height:52px;border-radius:14px;border:1.5px solid var(--line);
+  background:var(--bg2);color:var(--ink);font-weight:700;padding:10px 20px;font-size:.98rem;
+}
+.btn:hover{border-color:var(--muted)}
+.btn:disabled{opacity:.38;cursor:not-allowed}
+.btn.primary{background:var(--amber);border-color:var(--amber);color:var(--amber-ink);flex:1}
+.btn.primary:hover{background:#f3cd7e}
+.navrow .spacer{flex:1}
+.navrow .btn.primary{flex:none;min-width:180px}
+@media(max-width:520px){.navrow .btn{flex:1}.navrow .spacer{display:none}}
+
+/* result */
+.result-banner{border-radius:var(--radius);padding:22px 18px;text-align:center;margin-bottom:14px;border:1.5px solid}
+.result-banner.can{background:var(--teal-bg);border-color:#2a6b5c}
+.result-banner.cannot{background:var(--red-bg);border-color:#7a3438}
+.result-banner .verdict{font-family:"Noto Serif JP",serif;font-size:2rem;font-weight:900;line-height:1.3;margin:0}
+.result-banner.can .verdict{color:#7fe3c8}
+.result-banner.cannot .verdict{color:#ffb3ae}
+.result-banner .reason{margin:8px 0 0;color:var(--ink);font-size:.98rem}
+.result-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+@media(max-width:620px){.result-grid{grid-template-columns:1fr}}
+.result-item{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:13px 15px}
+.result-item .k{font-size:.78rem;font-weight:900;letter-spacing:.1em;color:var(--faint);margin:0 0 3px}
+.result-item .v{font-size:1.14rem;font-weight:900;margin:0;line-height:1.45}
+.result-item .d{font-size:.88rem;color:var(--muted);margin:4px 0 0}
+.result-item .v.yes{color:#7fe3c8}.result-item .v.no{color:var(--muted)}.result-item .v.warn{color:var(--amber)}
+.bs-chain{
+  background:var(--bg2);border:1px solid var(--line);border-radius:14px;
+  padding:14px 16px;margin-bottom:14px;font-size:1.02rem;
+}
+.bs-chain .k{font-size:.78rem;font-weight:900;letter-spacing:.1em;color:var(--faint);margin:0 0 6px}
+.bs-chain .chain{font-weight:700;line-height:1.9}
+.bs-chain .final{color:var(--amber);font-size:1.3rem;font-weight:900}
+.bs-chain .note{color:var(--muted);font-size:.88rem;margin:6px 0 0}
+.result-notes{display:grid;gap:8px;margin-bottom:6px}
+.result-notes p{
+  margin:0;background:var(--blue-bg);border:1px solid #274a6e;border-radius:12px;
+  padding:10px 13px;font-size:.92rem;color:#d7e9fc;
+}
+.result-notes p strong{color:#fff}
+
+/* ===== full chart ===== */
+.chart-intro{color:var(--muted);margin:0 0 18px;font-size:.95rem}
+.flow{display:flex;flex-direction:column;align-items:center;gap:0}
+.node{
+  width:min(640px,100%);background:var(--panel);border:1.5px solid var(--line);
+  border-radius:14px;padding:13px 16px;text-align:center;
+}
+.node .n-title{font-weight:900;font-size:1.02rem;line-height:1.5}
+.node .n-sub{color:var(--muted);font-size:.88rem;margin-top:3px;line-height:1.6}
+.node.start{border-color:var(--amber);background:#241e10}
+.node.decision{border-color:#8a6d2a;background:#1f1a0e;border-radius:14px}
+.node.decision .n-title::before{content:"◆ ";color:var(--amber)}
+.node.ok{border-color:#2a6b5c;background:var(--teal-bg)}
+.node.ok .n-title{color:#7fe3c8}
+.node.ng{border-color:#7a3438;background:var(--red-bg)}
+.node.ng .n-title{color:#ffb3ae}
+.node.final{border-color:var(--amber);background:#241e10}
+.arrow{width:2px;height:26px;background:var(--faint);position:relative;flex:none}
+.arrow::after{content:"";position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);
+  border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid var(--faint)}
+.arrow-label{font-size:.82rem;font-weight:900;color:var(--amber);background:var(--bg);padding:1px 10px;border:1px solid var(--line);border-radius:99px;margin:-4px 0;z-index:1}
+.branch{
+  width:min(860px,100%);display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;
+}
+@media(max-width:680px){.branch{grid-template-columns:1fr}}
+.branch-col{display:flex;flex-direction:column;align-items:center}
+.branch-col .node{width:100%}
+.branch-head{font-size:.85rem;font-weight:900;letter-spacing:.06em;padding:4px 14px;border-radius:99px;margin-bottom:10px;border:1px solid var(--line)}
+.branch-head.yes{color:#ffb3ae;border-color:#7a3438;background:var(--red-bg)}
+.branch-head.no{color:#7fe3c8;border-color:#2a6b5c;background:var(--teal-bg)}
+.branch-head.amber{color:var(--amber);border-color:#8a6d2a;background:#1f1a0e}
+.merge-note{color:var(--faint);font-size:.85rem;margin:10px 0 0;text-align:center}
+
+.ref-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:26px}
+@media(max-width:820px){.ref-grid{grid-template-columns:1fr}}
+.ref{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.ref h3{margin:0 0 10px;font-size:1rem;font-family:"Noto Serif JP",serif}
+.ref ul{margin:0;padding-left:1.15em;color:var(--muted);font-size:.92rem;display:grid;gap:6px}
+.ref li strong{color:var(--ink)}
+.ref .big{font-size:1.5rem;font-weight:900;color:var(--amber)}
+table.mini{width:100%;border-collapse:collapse;font-size:.92rem}
+table.mini th,table.mini td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+table.mini th{color:var(--faint);font-size:.8rem;letter-spacing:.06em}
+table.mini td{color:var(--muted)} table.mini td strong{color:var(--ink)}
+.foot-note{color:var(--faint);font-size:.85rem;margin-top:22px;text-align:center}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="premise">
+    <h1>地形・隠密状態（Hidden）・遮蔽物ボーナス（Benefit of Cover） 判定</h1>
+    <p><strong>攻撃モデル1体ごと</strong>に判定します。攻撃モデルによって結果が違う場合は、<strong>ダイスを分けて</strong>処理してください。</p>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="表示切替">
+    <button type="button" role="tab" id="tab-wizard" aria-selected="true">▶ 対話判定</button>
+    <button type="button" role="tab" id="tab-chart" aria-selected="false">判定チャート</button>
+  </div>
+
+  <!-- ============ WIZARD ============ -->
+  <section id="panel-wizard">
+    <div class="wizard-grid">
+      <div class="card" id="wizard-card" aria-live="polite"></div>
+      <div class="side">
+        <div class="card minichart">
+          <h2>判定の流れ（現在位置）</h2>
+          <div class="stages" id="stages"></div>
+        </div>
+        <div class="card history">
+          <h2>回答履歴</h2>
+          <div id="history-body"><p class="empty">まだ回答がありません。</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CHART ============ -->
+  <section id="panel-chart" hidden>
+    <p class="chart-intro">上から順にたどる判定チャートです。まず「見えるか」、次に「遮蔽物ボーナス（Benefit of Cover）があるか」、最後に「射撃技能（Ballistic Skill, BS）がどう変わるか」を分けて判定します。遮蔽物ボーナス（Benefit of Cover）はセーヴ改善ではなく、<strong style="color:var(--amber)">攻撃の射撃技能（Ballistic Skill, BS）が1悪化</strong>します。</p>
+
+    <div class="flow">
+      <div class="node start"><div class="n-title">攻撃モデル1体 × 対象ユニット</div><div class="n-sub">モデルごとに結果が違えばダイスを分ける</div></div>
+      <div class="arrow"></div>
+      <div class="node decision"><div class="n-title">攻撃方法は？</div></div>
+      <div class="arrow"></div>
+
+      <div class="branch">
+        <div class="branch-col">
+          <div class="branch-head amber">間接射撃（Indirect Fire）</div>
+          <div class="node ok"><div class="n-title">見えなくても対象にできる</div>
+            <div class="n-sub">対象は遮蔽物ボーナス（Benefit of Cover）／ヒットロール（Hit Roll）のリロール不可</div></div>
+          <div class="arrow"></div>
+          <div class="node decision"><div class="n-title">静止 ＋ 味方ユニットから対象が見える？</div></div>
+          <div class="arrow"></div>
+          <div class="node"><div class="n-title">はい → 修正前ヒットロール（Hit Roll） 1–3 が失敗</div>
+            <div class="n-sub">いいえ（どちらか欠ける）→ 修正前ヒットロール（Hit Roll） 1–5 が失敗</div></div>
+          <div class="arrow"></div>
+          <div class="node"><div class="n-title">隠密能力（Stealth）／遮蔽無効（Ignores Cover）／高所射撃（Plunging Fire）は下の共通判定へ</div>
+            <div class="n-sub">遮蔽無効（Ignores Cover）で遮蔽物ボーナス（Benefit of Cover）が消えても、失敗目とリロール不可は残る</div></div>
+        </div>
+
+        <div class="branch-col">
+          <div class="branch-head amber">通常射撃</div>
+          <div class="node decision"><div class="n-title">全ての視線が遮断されている？</div>
+            <div class="n-sub">全視線が密集遮蔽地形エリア（Obscuring Terrain Area）（どちらも入っていない軽遮蔽物地形（Light）／密集地形（Dense） 地形エリア（Terrain Area））を横切る、または堅固（Solid）（密集地形（Dense））の地上3″以下の囲まれた隙間しかない</div></div>
+          <div class="arrow"></div>
+          <div class="node ng"><div class="n-title">はい → 見えない。通常射撃では撃てない</div>
+            <div class="n-sub">対象の一部が見えるなら、そのモデルを基準に最初から判定し直す</div></div>
+          <div class="arrow"></div>
+          <div class="node decision"><div class="n-title">対象は隠密状態（Hidden）？</div>
+            <div class="n-sub">インファントリー（Infantry）／ビースト（Beasts）／スウォーム（Swarm）で軽遮蔽物地形（Light）／密集地形（Dense） 地形エリア（Terrain Area）内、今ターンも前ターンも射撃攻撃をしていない</div></div>
+          <div class="arrow"></div>
+          <div class="node"><div class="n-title">隠密状態（Hidden）でない → 遮蔽物ボーナス（Benefit of Cover）判定へ</div>
+            <div class="n-sub">一部だけ隠密状態（Hidden）なら、見えるモデル基準で進む（隠密状態（Hidden）モデルは発見範囲（Detection Range）外では見えない）</div></div>
+          <div class="arrow"></div>
+          <div class="node decision"><div class="n-title">埋伏状態（Gone to Ground）？</div>
+            <div class="n-sub">隠密状態（Hidden）モデルが密集地形（Dense）の特殊地形（Terrain Feature）で攻撃モデルから完全には見えていない</div></div>
+          <div class="arrow"></div>
+          <div class="node"><div class="n-title">発見範囲（Detection Range）：通常 15″ ／ 埋伏状態（Gone to Ground） 12″</div>
+            <div class="n-sub">範囲外 → 見えない。通常射撃では撃てない<br>範囲内 → 遮蔽物ボーナス（Benefit of Cover）判定へ</div></div>
+        </div>
+      </div>
+
+      <p class="merge-note">▼ ここから共通（通常射撃で見える場合／間接射撃（Indirect Fire）） ▼</p>
+      <div class="arrow"></div>
+
+      <div class="node decision"><div class="n-title">地形による遮蔽物ボーナス（Benefit of Cover）？（通常射撃）</div>
+        <div class="n-sub">対象の<strong>全モデル</strong>が「インファントリー（Infantry）／ビースト（Beasts）／スウォーム（Swarm）で地形エリア（Terrain Area）内」または「地形で完全には見えていない」のどちらかを満たす<br>
+        ※ 車両・モンスターは地形エリア（Terrain Area）内にいるだけでは遮蔽物ボーナス（Benefit of Cover）にならない。1体でも完全に見えればユニット全体に遮蔽物ボーナス（Benefit of Cover）なし</div></div>
+      <div class="arrow"></div>
+      <div class="node decision"><div class="n-title">隠密能力（Stealth） ／ [遮蔽無効（Ignores Cover）] の組み合わせは？</div>
+        <div class="n-sub">全モデルが隠密能力（Stealth） → 遮蔽物ボーナス（Benefit of Cover）あり。遮蔽無効（Ignores Cover）は<strong>効果なし</strong><br>
+        隠密能力（Stealth）なし＋遮蔽無効（Ignores Cover） → 遮蔽物ボーナス（Benefit of Cover）なし（他ルール由来も含む）<br>
+        どちらもなし → 地形判定どおり。遮蔽物ボーナス（Benefit of Cover）が重なっても射撃技能（Ballistic Skill, BS）悪化は1段階だけ</div></div>
+      <div class="arrow"></div>
+      <div class="node decision"><div class="n-title">高所射撃（Plunging Fire）？</div>
+        <div class="n-sub">攻撃モデルが3″以上の高さの地形上、または高層（Towering）キーワードを持ち対象から12″以内。かつ対象が地上 → 射撃技能（Ballistic Skill, BS）が1改善</div></div>
+      <div class="arrow"></div>
+      <div class="node final"><div class="n-title">最終射撃技能（Ballistic Skill, BS） ＝ 基本射撃技能（Ballistic Skill, BS） ＋ 遮蔽物ボーナス（Benefit of Cover）で1悪化 − 高所射撃（Plunging Fire）で1改善</div>
+        <div class="n-sub">2+より良く、6+より悪くはならない。自動命中（Torrent）なら射撃技能（Ballistic Skill, BS）修正は命中判定に影響しない</div></div>
+      <div class="arrow"></div>
+      <div class="node ok"><div class="n-title">撃てる</div>
+        <div class="n-sub">攻撃モデルごとに再判定し、結果が違えばダイスを分ける</div></div>
+    </div>
+
+    <div class="ref-grid">
+      <div class="ref">
+        <h3>隠密状態（Hidden） / 埋伏状態（Gone to Ground）</h3>
+        <table class="mini">
+          <tr><th>状態</th><th>発見範囲（Detection Range）</th></tr>
+          <tr><td><strong>隠密状態（Hidden）</strong></td><td><span class="big">15″</span></td></tr>
+          <tr><td><strong>埋伏状態（Gone to Ground）</strong><br>（密集地形（Dense）で完全には見えていない）</td><td><span class="big">12″</span></td></tr>
+        </table>
+        <ul style="margin-top:10px">
+          <li>条件：インファントリー（Infantry）／ビースト（Beasts）／スウォーム（Swarm）、軽遮蔽物地形（Light）／密集地形（Dense） 地形エリア（Terrain Area）内、今・前ターン射撃なし</li>
+          <li>範囲外の敵からは見えない（視線が通っていても）</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h3>遮蔽物ボーナス（Benefit of Cover）</h3>
+        <ul>
+          <li>効果：攻撃の<strong>射撃技能（Ballistic Skill, BS）が1悪化</strong>（例 3+ → 4+）。セーヴは変わらない</li>
+          <li>全モデルが条件を満たす必要がある</li>
+          <li>インファントリー／ビースト／スウォームは地形エリア（Terrain Area）内だけで条件を満たす</li>
+          <li>車両・モンスターは地形が実際に一部を隠す必要がある</li>
+          <li>隠密能力（Stealth）（全モデル）は場所を問わず遮蔽物ボーナス（Benefit of Cover）。遮蔽無効（Ignores Cover）は隠密能力（Stealth）に効果なし</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h3>射撃技能（Ballistic Skill, BS）修正の内訳</h3>
+        <table class="mini">
+          <tr><th>要素</th><th>射撃技能（Ballistic Skill, BS）</th></tr>
+          <tr><td><strong>遮蔽物ボーナス（Benefit of Cover）</strong></td><td>1悪化</td></tr>
+          <tr><td><strong>高所射撃（Plunging Fire）</strong></td><td>1改善</td></tr>
+          <tr><td><strong>両方</strong></td><td>相殺</td></tr>
+          <tr><td><strong>自動命中（Torrent）</strong></td><td>射撃技能（Ballistic Skill, BS）修正は無関係</td></tr>
+        </table>
+        <ul style="margin-top:10px"><li>最終射撃技能（Ballistic Skill, BS）は 2+ 〜 6+ の範囲</li></ul>
+      </div>
+    </div>
+    <p class="foot-note">迷ったら「対話判定」タブで1問ずつ答えると、最終結果まで自動で判定します。</p>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+var answers = {};       // stepId -> value (distance is object)
+var current = "attack"; // stepId or "result"
+
+/* ---------- question definitions ---------- */
+function yn(yesLabel,noLabel,yesDesc,noDesc){
+  return [
+    {value:"yes",label:yesLabel,desc:yesDesc||""},
+    {value:"no", label:noLabel, desc:noDesc||""}
+  ];
+}
+var QUESTIONS = {
+  attack:{
+    stage:"攻撃方法", kicker:"手順1 ・ 攻撃方法",
+    title:"攻撃方法はどちらですか？",
+    sub:"この攻撃モデルが行う射撃攻撃の種類を選んでください。",
+    options:[
+      {value:"normal",label:"通常射撃",desc:"視線・隠密状態（Hidden）・遮蔽物ボーナス（Benefit of Cover）を順に判定します"},
+      {value:"indirect",label:"間接射撃（Indirect Fire）",desc:"見えていない対象も狙える射撃"}
+    ]
+  },
+  stationary:{
+    stage:"静止・味方視認", kicker:"間接射撃（Indirect Fire）",
+    title:"攻撃ユニットは静止していましたか？",
+    sub:"このターン、移動せずに射撃していますか。",
+    options:yn("はい、静止した","いいえ、移動した")
+  },
+  spotter:{
+    stage:"静止・味方視認", kicker:"間接射撃（Indirect Fire）",
+    title:"味方ユニットから対象が見えていますか？",
+    sub:"攻撃ユニット以外の味方ユニットが、対象ユニットを視認できているかです。",
+    options:yn("はい、味方から見える","いいえ、誰からも見えない")
+  },
+  los:{
+    stage:"視線", kicker:"視線チェック",
+    title:"全ての視線が遮断されていますか？",
+    sub:"次のどちらかに当てはまる場合が「はい」です。",
+    note:"<strong>密集遮蔽地形エリア（Obscuring Terrain Area）：</strong>全ての視線が、攻撃モデルも対象モデルも入っていない密集遮蔽地形エリア（Obscuring Terrain Area）（軽遮蔽物地形（Light）／密集地形（Dense）の特殊地形（Terrain Feature）を含む地形エリア（Terrain Area））を横切る。<br><strong>堅固（Solid）：</strong>密集地形（Dense）の特殊地形（Terrain Feature）の地上3″以下にある囲まれた隙間（ドア・窓・弾痕など）を通す視線しかない。",
+    options:yn("はい、全ての視線が遮断されている","いいえ、視線が通る部分がある",
+      "密集遮蔽地形エリア（Obscuring Terrain Area）を横切る／堅固（Solid）の隙間しかない","一部でも直接見える部分がある")
+  },
+  hidden:{
+    stage:"隠密状態（Hidden）", kicker:"隠密状態（Hidden）チェック",
+    title:"対象モデルの隠密状態（Hidden）条件は？",
+    sub:"隠密状態（Hidden）条件＝インファントリー（Infantry）／ビースト（Beasts）／スウォーム（Swarm）で、軽遮蔽物地形（Light）または密集地形（Dense）の特殊地形（Terrain Feature）を含む地形エリア（Terrain Area）内にいて、そのユニットが今ターンも前ターンも射撃攻撃をしていない。",
+    options:[
+      {value:"all",label:"全モデルが条件を満たす",desc:"全員が隠密状態（Hidden）の可能性がある"},
+      {value:"partial",label:"一部だけ条件を満たす",desc:"見えるモデルがいる前提で遮蔽物ボーナス（Benefit of Cover）判定へ進みます"},
+      {value:"none",label:"条件を満たさない",desc:"隠密状態（Hidden）ではない"}
+    ]
+  },
+  gone:{
+    stage:"隠密状態（Hidden）", kicker:"埋伏状態（Gone to Ground）",
+    title:"密集地形（Dense）の特殊地形（Terrain Feature）で、対象は完全には見えていませんか？",
+    sub:"隠密状態（Hidden）モデルが密集地形（Dense）の特殊地形（Terrain Feature）（建物・廃墟・森など）によって攻撃モデルから完全には見えていない場合、埋伏状態（Gone to Ground）となり発見範囲（Detection Range）が3″短くなります。",
+    options:yn("はい、完全には見えていない","いいえ、完全に見えている",
+      "埋伏状態（Gone to Ground） → 発見範囲（Detection Range）は通常12″","隠密状態（Hidden）のまま → 発見範囲（Detection Range）は通常15″")
+  },
+  distance:{
+    stage:"距離", kicker:"発見範囲（Detection Range）",
+    title:"攻撃モデルから対象モデルまでの距離は？",
+    sub:"", options:[]
+  },
+  cover:{
+    stage:"遮蔽物ボーナス（Benefit of Cover）", kicker:"遮蔽物ボーナス（Benefit of Cover）",
+    title:"対象ユニットの全モデルの状態は？",
+    sub:"遮蔽物ボーナス（Benefit of Cover）は対象の全モデルが条件を満たす必要があります。",
+    note:"<strong>注意：</strong>車両・モンスターは地形エリア（Terrain Area）内にいるだけでは遮蔽物ボーナス（Benefit of Cover）になりません。地形が実際に機体の一部を隠している必要があります。",
+    options:[
+      {value:"area",label:"全員 インファントリー（Infantry）／ビースト（Beasts）／スウォーム（Swarm） で 地形エリア（Terrain Area）内",desc:"インファントリー／ビースト／スウォームは地形エリア（Terrain Area）内だけで条件を満たす"},
+      {value:"obscured",label:"全員、地形で完全には見えていない",desc:"介在する特殊地形（Terrain Feature）／密集遮蔽地形エリア（Obscuring Terrain Area）で一部が隠れている"},
+      {value:"mixed",label:"混在だが、全員どちらかを満たす",desc:"モデルごとに理由が違ってもよい"},
+      {value:"exposed",label:"完全に見えているモデルがいる",desc:"1体でも完全に見えれば、この攻撃モデルに対して遮蔽物ボーナス（Benefit of Cover）なし"}
+    ]
+  },
+  stealth:{
+    stage:"隠密能力（Stealth）／遮蔽無効（Ignores Cover）", kicker:"隠密能力（Stealth）",
+    title:"対象の全モデルが隠密能力（Stealth）を持っていますか？",
+    options:yn("はい、全モデルが隠密能力（Stealth）","いいえ","場所を問わず遮蔽物ボーナス（Benefit of Cover）")
+  },
+  ignores:{
+    stage:"隠密能力（Stealth）／遮蔽無効（Ignores Cover）", kicker:"遮蔽無効（Ignores Cover）",
+    title:"この攻撃は [遮蔽無効（Ignores Cover）] ですか？",
+    options:yn("はい、[遮蔽無効（Ignores Cover）]","いいえ")
+  },
+  plunging:{
+    stage:"高所射撃（Plunging Fire）", kicker:"高所射撃（Plunging Fire）",
+    title:"高所射撃（Plunging Fire）の条件を満たしますか？",
+    sub:"攻撃モデルが3″以上の高さの地形上にいる、または高層（Towering）キーワードを持ち対象から12″以内にいて、かつ対象が地上にいる場合です。",
+    options:yn("はい、満たす","いいえ","射撃技能（Ballistic Skill, BS）が1改善")
+  },
+  bs:{
+    stage:"基本射撃技能（Ballistic Skill, BS）", kicker:"基本射撃技能（Ballistic Skill, BS）",
+    title:"攻撃の基本射撃技能（Ballistic Skill, BS）は？",
+    sub:"武器プロフィールの射撃技能（Ballistic Skill, BS）特性を選んでください。",
+    grid:true,
+    options:[2,3,4,5,6].map(function(n){return{value:String(n),label:n+"+"};})
+  },
+  torrent:{
+    stage:"基本射撃技能（Ballistic Skill, BS）", kicker:"自動命中",
+    title:"この攻撃は自動命中（Torrent） ですか？",
+    options:yn("はい、自動命中","いいえ、ヒットロール（Hit Roll）を行う")
+  }
+};
+var STAGE_ORDER_NORMAL = ["攻撃方法","視線","隠密状態（Hidden）","距離","遮蔽物ボーナス（Benefit of Cover）","隠密能力（Stealth）／遮蔽無効（Ignores Cover）","高所射撃（Plunging Fire）","基本射撃技能（Ballistic Skill, BS）","結果"];
+var STAGE_ORDER_INDIRECT = ["攻撃方法","静止・味方視認","隠密能力（Stealth）／遮蔽無効（Ignores Cover）","高所射撃（Plunging Fire）","基本射撃技能（Ballistic Skill, BS）","結果"];
+
+/* ---------- flow ---------- */
+function effectiveDetection(){
+  var base = 15;
+  if(answers.distance && answers.distance.baseOverride) base = answers.distance.baseOverride;
+  return answers.gone==="yes" ? base-3 : base;
+}
+function distanceInside(){
+  var d = answers.distance; if(!d) return null;
+  if(d.exact!=null) return d.exact <= effectiveDetection();
+  if(d.cat==="le12") return effectiveDetection()>=12 ? true : (12<=effectiveDetection());
+  if(d.cat==="12to15") return effectiveDetection()>=15;
+  if(d.cat==="gt15") return false;
+  return null;
+}
+function pathSteps(){
+  var steps=["attack"];
+  if(!answers.attack) return steps;
+  if(answers.attack==="indirect"){
+    return ["attack","stationary","spotter","stealth","ignores","plunging","bs","torrent"];
+  }
+  steps.push("los");
+  if(!answers.los || answers.los==="yes") return steps;
+  steps.push("hidden");
+  if(!answers.hidden) return steps;
+  if(answers.hidden==="all"){
+    steps.push("gone");
+    if(!answers.gone) return steps;
+    steps.push("distance");
+    if(!answers.distance) return steps;
+    if(distanceInside()===false) return steps;
+  }
+  return steps.concat(["cover","stealth","ignores","plunging","bs","torrent"]);
+}
+function answerLabel(stepId){
+  var v=answers[stepId]; if(v==null) return null;
+  if(stepId==="distance"){
+    var parts=[];
+    if(v.exact!=null) parts.push("距離 "+v.exact+"″");
+    else parts.push({le12:"12″以内", "12to15":"12″超〜15″以内", gt15:"15″超"}[v.cat]);
+    if(v.baseOverride) parts.push("発見範囲（Detection Range）通常値 "+v.baseOverride+"″に上書き");
+    return parts.join("／");
+  }
+  var q=QUESTIONS[stepId];
+  for(var i=0;i<q.options.length;i++) if(q.options[i].value===v) return q.options[i].label;
+  return String(v);
+}
+var HISTORY_LABELS={attack:"攻撃方法",stationary:"静止",spotter:"味方視認",los:"視線遮断",
+  hidden:"隠密状態（Hidden）条件",gone:"埋伏状態（Gone to Ground）",distance:"距離",cover:"対象の状態",
+  stealth:"隠密能力（Stealth）（全モデル）",ignores:"[遮蔽無効（Ignores Cover）]",plunging:"高所射撃（Plunging Fire）",
+  bs:"基本射撃技能（Ballistic Skill, BS）",torrent:"自動命中"};
+
+function answer(stepId,value){
+  // keep only answers before this step, then set (clears downstream on re-answer)
+  var path=pathSteps(), idx=path.indexOf(stepId), keep={};
+  for(var i=0;i<idx;i++){ if(answers[path[i]]!=null) keep[path[i]]=answers[path[i]]; }
+  answers=keep; answers[stepId]=value;
+  var newPath=pathSteps(), nIdx=newPath.indexOf(stepId);
+  current = (nIdx>=0 && nIdx<newPath.length-1) ? newPath[nIdx+1] : "result";
+  render();
+  scrollToWizard();
+}
+function goBack(){
+  var path=pathSteps();
+  if(current==="result"){
+    current=path[path.length-1];
+  }else{
+    var idx=path.indexOf(current);
+    if(idx<=0) return;
+    current=path[idx-1];
+  }
+  render(); scrollToWizard();
+}
+function restart(){ answers={}; current="attack"; render(); scrollToWizard(); }
+function scrollToWizard(){
+  var el=document.getElementById("wizard-card");
+  var y=el.getBoundingClientRect().top+window.pageYOffset-76;
+  if(Math.abs(window.pageYOffset-y)>12) window.scrollTo({top:Math.max(0,y),behavior:"smooth"});
+}
+
+/* ---------- result computation ---------- */
+function computeBS(cover,plunging,base){
+  var chain=["基本 "+base+"+"], cur=base, capped="";
+  if(cover){
+    var after=Math.min(6,cur+1);
+    chain.push("遮蔽物ボーナス（Benefit of Cover）で "+after+"+");
+    if(after===cur) capped="遮蔽物ボーナス（Benefit of Cover）による悪化は6+の上限に当たっています。";
+    cur=after;
+  }
+  if(plunging){
+    var after2=Math.max(2,cur-1);
+    chain.push("高所射撃（Plunging Fire）で "+after2+"+");
+    if(after2===cur) capped=(capped?capped+" ":"")+"高所射撃（Plunging Fire）による改善は2+の下限に当たっています。";
+    cur=after2;
+  }
+  if(!cover&&!plunging) chain.push("修正なし");
+  return {final:cur,chain:chain,capped:capped};
+}
+function computeResult(){
+  var r={notes:[]};
+  var stealth=answers.stealth==="yes", ignores=answers.ignores==="yes";
+  var plunging=answers.plunging==="yes", torrent=answers.torrent==="yes";
+  var base=answers.bs?parseInt(answers.bs,10):null;
+
+  if(answers.attack==="indirect"){
+    r.can=true; r.verdict="撃てる（対象にできる）";
+    r.reason="間接射撃（Indirect Fire）は、見えていない対象も対象にできます。";
+    var both=answers.stationary==="yes"&&answers.spotter==="yes";
+    r.indirectFail=both?"1–3":"1–5";
+    r.hiddenV="間接射撃（Indirect Fire）では視認不要";
+    r.hiddenD="隠密状態（Hidden）かどうかによらず対象にできます。";
+    if(stealth){ r.cover=true; r.coverReason="隠密能力（Stealth）（全モデル）。[遮蔽無効（Ignores Cover）]は隠密能力（Stealth）に対して効果がありません。"; }
+    else if(ignores){ r.cover=false; r.coverReason="[遮蔽無効（Ignores Cover）]により遮蔽物ボーナス（Benefit of Cover）なし。ただし間接射撃（Indirect Fire）自体の失敗目とヒットロール（Hit Roll）リロール不可は残ります。"; }
+    else { r.cover=true; r.coverReason="間接射撃（Indirect Fire）のため、対象は遮蔽物ボーナス（Benefit of Cover）を持ちます。"; }
+    r.notes.push("<strong>失敗目は修正前のヒットロール（Hit Roll）基準です。</strong>射撃技能（Ballistic Skill, BS）修正の内訳は参考表示で、失敗目の範囲は変わりません。");
+    r.notes.push("<strong>ヒットロール（Hit Roll）のリロールはできません。</strong>");
+  }else if(answers.los==="yes"){
+    r.can=false; r.verdict="通常射撃では撃てない";
+    r.reason="密集遮蔽地形エリア（Obscuring Terrain Area）／堅固（Solid）により、全ての視線が遮断されていて対象が見えません。";
+    r.hiddenV="未判定"; r.hiddenD="視線遮断の時点で判定終了です。";
+    r.cover=null; r.coverReason="見えないため遮蔽物ボーナス（Benefit of Cover）判定には進みません。";
+    r.notes.push("対象の一部が見えるモデルがいる場合は、<strong>そのモデルを基準に最初から</strong>判定し直してください。");
+    r.notes.push("間接射撃（Indirect Fire）を持つ武器なら、見えなくても対象にできる場合があります。");
+  }else if(answers.hidden==="all"&&answers.distance&&distanceInside()===false){
+    var gone=answers.gone==="yes";
+    r.can=false; r.verdict="通常射撃では撃てない";
+    r.reason="対象は隠密状態（Hidden）"+(gone?"＋埋伏状態（Gone to Ground）":"")+"で、発見範囲（Detection Range） "+effectiveDetection()+"″ の外にいるため見えません。物理的な視線が通っていても撃てません。";
+    r.hiddenV=gone?"隠密状態（Hidden） ＋ 埋伏状態（Gone to Ground）":"隠密状態（Hidden）";
+    r.hiddenD="発見範囲（Detection Range） "+effectiveDetection()+"″ 以内に入れば見えるようになります。";
+    r.cover=null; r.coverReason="見えないため遮蔽物ボーナス（Benefit of Cover）判定には進みません。";
+    r.notes.push("間接射撃（Indirect Fire）を持つ武器なら、隠密状態（Hidden）でも対象にできる場合があります（対象は遮蔽物ボーナス（Benefit of Cover）、ヒットロール（Hit Roll）リロール不可）。");
+  }else{
+    r.can=true; r.verdict="撃てる";
+    r.reason="視線が通り、隠密状態（Hidden）の制限にもかかりません。";
+    if(answers.hidden==="all"){
+      var g2=answers.gone==="yes";
+      r.hiddenV=g2?"隠密状態（Hidden） ＋ 埋伏状態（Gone to Ground）（範囲内）":"隠密状態（Hidden）（範囲内）";
+      r.hiddenD="発見範囲（Detection Range） "+effectiveDetection()+"″ 以内のため見えています。";
+    }else if(answers.hidden==="partial"){
+      r.hiddenV="一部だけ隠密状態（Hidden）";
+      r.hiddenD="見えるモデルを基準に判定しています。";
+      r.notes.push("<strong>隠密状態（Hidden）モデルは発見範囲（Detection Range）（通常15″、埋伏状態（Gone to Ground）なら12″）の外では見えません。</strong>見えるモデルだけが対象になる点に注意してください。");
+    }else{
+      r.hiddenV="隠密状態（Hidden）ではない"; r.hiddenD="隠密状態（Hidden）条件を満たしていません。";
+    }
+    var terrainCover=answers.cover!=="exposed";
+    var terrainReason={
+      area:"全モデルがインファントリー（Infantry）／ビースト（Beasts）／スウォーム（Swarm）で地形エリア（Terrain Area）内",
+      obscured:"全モデルが地形で完全には見えていない",
+      mixed:"全モデルが地形エリア（Terrain Area）内／地形で完全には見えていない、のどちらかを満たす",
+      exposed:"完全に見えているモデルがいるため、地形による遮蔽物ボーナス（Benefit of Cover）なし"
+    }[answers.cover];
+    if(stealth){ r.cover=true; r.coverReason="隠密能力（Stealth）（全モデル）により遮蔽物ボーナス（Benefit of Cover）。"+(ignores?"[遮蔽無効（Ignores Cover）]は隠密能力（Stealth）に対して効果がありません。":"")+"（地形判定："+terrainReason+"）"; }
+    else if(ignores){ r.cover=false; r.coverReason="[遮蔽無効（Ignores Cover）]により遮蔽物ボーナス（Benefit of Cover）なし（他ルール由来も含む）。（地形判定："+terrainReason+"）"; }
+    else { r.cover=terrainCover; r.coverReason=terrainReason+"。"; }
+  }
+
+  if(r.can&&base!=null){
+    r.bs=computeBS(r.cover,plunging,base);
+    r.torrent=torrent; r.plunging=plunging;
+  }
+  r.notes.push("<strong>攻撃モデルごとに再判定</strong>してください。結果（見えるか／遮蔽物ボーナス（Benefit of Cover）／最終射撃技能（Ballistic Skill, BS））が違う攻撃モデルは、<strong>ダイスを分けて</strong>処理します。");
+  return r;
+}
+
+/* ---------- rendering ---------- */
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function navRow(showBack){
+  return '<div class="navrow">'+
+    '<button type="button" class="btn" id="btn-back"'+(showBack?"":" disabled")+'>← 戻る</button>'+
+    '<div class="spacer"></div>'+
+    '<button type="button" class="btn" id="btn-restart">最初から</button></div>';
+}
+function bindNav(){
+  var b=document.getElementById("btn-back"), rs=document.getElementById("btn-restart");
+  if(b) b.addEventListener("click",goBack);
+  if(rs) rs.addEventListener("click",restart);
+}
+function progressInfo(){
+  var path=pathSteps();
+  var total=answers.attack==="indirect"?8:11;
+  if(current==="result") return {label:"判定完了",pct:100};
+  var idx=path.indexOf(current);
+  return {label:'<span class="qnum">Q'+(idx+1)+'</span> / 最大'+total+'問',pct:Math.round(idx/total*100)};
+}
+function renderQuestion(stepId){
+  var q=QUESTIONS[stepId], p=progressInfo(), html="";
+  html+='<div class="progress-row"><span class="progress-label">'+p.label+'</span></div>';
+  html+='<div class="progress-track"><div class="progress-fill" style="width:'+p.pct+'%"></div></div>';
+  html+='<p class="q-kicker">'+esc(q.kicker)+'</p>';
+  html+='<h2 class="q-title">'+esc(q.title)+'</h2>';
+  if(stepId==="distance"){
+    var det=effectiveDetection(), gone=answers.gone==="yes";
+    html+='<p class="q-sub">対象は隠密状態（Hidden）'+(gone?"＋埋伏状態（Gone to Ground）":"")+'のため、<strong style="color:var(--amber)">発見範囲（Detection Range）は '+det+'″</strong> です。この範囲内なら見えます。</p>';
+    var sel=answers.distance;
+    var cats=[
+      {value:"le12",label:"12″以内"},
+      {value:"12to15",label:"12″超 〜 15″以内"},
+      {value:"gt15",label:"15″超"}
+    ];
+    html+='<div class="options">';
+    cats.forEach(function(c,i){
+      var inside = c.value==="le12" ? det>=12 : c.value==="12to15" ? det>=15 : false;
+      html+='<button type="button" class="opt'+(sel&&sel.cat===c.value&&sel.exact==null?" selected":"")+'" data-cat="'+c.value+'">'+
+        '<span class="mark">'+(i+1)+'</span><span><span class="opt-label">'+c.label+'</span>'+
+        '<span class="opt-desc">'+(inside?"発見範囲（Detection Range）内 → 見える":"発見範囲（Detection Range）外 → 見えない")+'</span></span></button>';
+    });
+    html+='</div>';
+    html+='<div class="override"><h3>能力で発見範囲（Detection Range）が変わる場合（任意）</h3>'+
+      '<p>通常値（15″）が能力などで変わる場合は上書きできます。埋伏状態（Gone to Ground）の場合は、入力値からさらに3″短くなります。正確な距離も入力すると、その値で判定します。</p>'+
+      '<div class="override-grid">'+
+      '<div class="field"><label for="in-base">発見範囲（Detection Range） 通常値（″）</label>'+
+      '<input id="in-base" type="number" inputmode="decimal" min="1" step="0.5" placeholder="15" value="'+(sel&&sel.baseOverride?sel.baseOverride:"")+'">'+
+      '<div class="hint">空欄なら通常の15″</div></div>'+
+      '<div class="field"><label for="in-exact">正確な距離（″）</label>'+
+      '<input id="in-exact" type="number" inputmode="decimal" min="0" step="0.5" placeholder="例：13.5" value="'+(sel&&sel.exact!=null?sel.exact:"")+'">'+
+      '<div class="hint">入力すると上の選択肢より優先</div></div>'+
+      '</div>'+
+      '<button type="button" class="btn primary" id="btn-distance-input" style="width:100%">入力値で判定する</button>'+
+      '<p class="form-error" id="distance-error"></p></div>';
+  }else{
+    if(q.sub) html+='<p class="q-sub">'+esc(q.sub)+'</p>';
+    if(q.note) html+='<p class="q-note">'+q.note+'</p>';
+    html+='<div class="'+(q.grid?"opt-grid":"options")+'">';
+    q.options.forEach(function(o,i){
+      var selected=answers[stepId]===o.value;
+      if(q.grid){
+        html+='<button type="button" class="opt'+(selected?" selected":"")+'" data-value="'+o.value+'"><span class="opt-label">'+esc(o.label)+'</span></button>';
+      }else{
+        html+='<button type="button" class="opt'+(selected?" selected":"")+'" data-value="'+o.value+'">'+
+          '<span class="mark">'+(selected?"✓":(i+1))+'</span><span><span class="opt-label">'+esc(o.label)+'</span>'+
+          (o.desc?'<span class="opt-desc">'+esc(o.desc)+'</span>':"")+'</span></button>';
+      }
+    });
+    html+='</div>';
+  }
+  html+=navRow(stepId!=="attack");
+  document.getElementById("wizard-card").innerHTML=html;
+  bindNav();
+  var opts=document.querySelectorAll("#wizard-card .opt[data-value]");
+  opts.forEach(function(el){ el.addEventListener("click",function(){ answer(stepId,el.getAttribute("data-value")); }); });
+  var cats2=document.querySelectorAll("#wizard-card .opt[data-cat]");
+  cats2.forEach(function(el){ el.addEventListener("click",function(){
+    var baseEl=document.getElementById("in-base");
+    if(baseEl&&baseEl.value){
+      document.getElementById("distance-error").textContent="発見範囲（Detection Range）を上書きする場合は、正確な距離も入力して「入力値で判定する」を押してください。";
+      document.getElementById("in-exact").focus();
+      return;
+    }
+    answer("distance",{cat:el.getAttribute("data-cat"),exact:null,baseOverride:null});
+  });});
+  var db=document.getElementById("btn-distance-input");
+  if(db) db.addEventListener("click",function(){
+    var baseVal=parseFloat(document.getElementById("in-base").value);
+    var exactVal=parseFloat(document.getElementById("in-exact").value);
+    var err=document.getElementById("distance-error");
+    if(isNaN(exactVal)||exactVal<0){ err.textContent="正確な距離（0以上の数値）を入力してください。"; return; }
+    if(!isNaN(baseVal)&&baseVal<=0){ err.textContent="発見範囲（Detection Range）通常値は1以上で入力してください。"; return; }
+    answer("distance",{cat:null,exact:exactVal,baseOverride:isNaN(baseVal)?null:baseVal});
+  });
+}
+function renderResult(){
+  var r=computeResult(), html="";
+  html+='<div class="progress-row"><span class="progress-label">判定完了</span></div>';
+  html+='<div class="progress-track"><div class="progress-fill" style="width:100%"></div></div>';
+  html+='<div class="result-banner '+(r.can?"can":"cannot")+'">'+
+    '<p class="verdict">'+(r.can?"✓ ":"✕ ")+esc(r.verdict)+'</p>'+
+    '<p class="reason">'+esc(r.reason)+'</p></div>';
+
+  html+='<div class="result-grid">';
+  html+='<div class="result-item"><p class="k">隠密状態（Hidden）／埋伏状態（Gone to Ground）</p><p class="v'+(r.hiddenV.indexOf("隠密状態（Hidden）")===0?" warn":"")+'">'+esc(r.hiddenV)+'</p><p class="d">'+esc(r.hiddenD)+'</p></div>';
+  var coverV=r.cover===null?"未判定":(r.cover?"遮蔽物ボーナス（Benefit of Cover） あり":"遮蔽物ボーナス（Benefit of Cover） なし");
+  html+='<div class="result-item"><p class="k">遮蔽物ボーナス（Benefit of Cover）</p><p class="v '+(r.cover?"yes":"no")+'">'+coverV+'</p><p class="d">'+esc(r.coverReason)+'</p></div>';
+  if(r.indirectFail){
+    html+='<div class="result-item"><p class="k">間接射撃（Indirect Fire）失敗目</p><p class="v warn">修正前ヒットロール（Hit Roll） '+r.indirectFail+' が失敗</p>'+
+      '<p class="d">'+(answers.stationary==="yes"&&answers.spotter==="yes"
+        ?"静止＋味方視認のため1–3失敗。":"静止と味方視認の両方は満たしていないため1–5失敗。")+'ヒットロール（Hit Roll）のリロール不可。</p></div>';
+  }
+  if(r.can&&r.bs){
+    html+='<div class="result-item"><p class="k">最終射撃技能（Ballistic Skill, BS）</p><p class="v" style="color:var(--amber);font-size:1.6rem">'+r.bs.final+'+</p>'+
+      '<p class="d">'+(r.torrent?"自動命中（Torrent）のため、射撃技能（Ballistic Skill, BS）修正は命中判定に影響しません。":"この射撃技能（Ballistic Skill, BS）でヒットロール（Hit Roll）を行います。")+'</p></div>';
+  }
+  html+='</div>';
+
+  if(r.can&&r.bs){
+    html+='<div class="bs-chain"><p class="k">射撃技能（Ballistic Skill, BS）修正の内訳'+(answers.attack==="indirect"?"（参考）":"")+'</p>'+
+      '<div class="chain">'+r.bs.chain.map(esc).join(' <span style="color:var(--faint)">→</span> ')+
+      ' ＝ <span class="final">最終射撃技能（Ballistic Skill, BS） '+r.bs.final+'+</span></div>'+
+      (r.cover?'<p class="note">遮蔽物ボーナス（Benefit of Cover）で射撃技能（Ballistic Skill, BS）が1悪化'+(r.plunging?"し、高所射撃（Plunging Fire）で1改善して相殺しています。":"しています。")+'</p>'
+              :(r.plunging?'<p class="note">高所射撃（Plunging Fire）で射撃技能（Ballistic Skill, BS）が1改善しています。</p>':'<p class="note">射撃技能（Ballistic Skill, BS）への修正はありません。</p>'))+
+      (r.bs.capped?'<p class="note">'+esc(r.bs.capped)+'</p>':"")+
+      (r.torrent?'<p class="note">自動命中（Torrent）：射撃技能（Ballistic Skill, BS）修正は命中判定に影響しません。</p>':"")+
+      '</div>';
+  }
+  html+='<div class="result-notes">';
+  r.notes.forEach(function(n){ html+='<p>'+n+'</p>'; });
+  html+='</div>';
+  html+='<div class="navrow"><button type="button" class="btn" id="btn-back">← 戻って回答を変える</button>'+
+        '<div class="spacer"></div><button type="button" class="btn primary" id="btn-restart">最初から判定する</button></div>';
+  document.getElementById("wizard-card").innerHTML=html;
+  bindNav();
+}
+function renderStages(){
+  var order=answers.attack==="indirect"?STAGE_ORDER_INDIRECT:STAGE_ORDER_NORMAL;
+  var nowStage=current==="result"?"結果":QUESTIONS[current].stage;
+  var nowIdx=order.indexOf(nowStage);
+  var visited={};
+  pathSteps().forEach(function(id){ visited[QUESTIONS[id].stage]=true; });
+  if(current==="result") visited["結果"]=true;
+  var html="";
+  order.forEach(function(s,i){
+    if(i>0) html+='<span class="stage-arrow">›</span>';
+    var cls=i===nowIdx?"now":(visited[s]?"done":(i<nowIdx?"skip":""));
+    html+='<span class="stage '+cls+'"><span class="dot"></span>'+esc(s)+'</span>';
+  });
+  document.getElementById("stages").innerHTML=html;
+}
+function renderHistory(){
+  var path=pathSteps(), items=[];
+  path.forEach(function(stepId){
+    var label=answerLabel(stepId);
+    if(label) items.push("<li><b>"+esc(HISTORY_LABELS[stepId])+"：</b>"+esc(label)+"</li>");
+  });
+  document.getElementById("history-body").innerHTML=
+    items.length?'<ul>'+items.join("")+'</ul>':'<p class="empty">まだ回答がありません。</p>';
+}
+function render(){
+  if(current==="result") renderResult(); else renderQuestion(current);
+  renderStages(); renderHistory();
+}
+
+/* ---------- tabs ---------- */
+var tabW=document.getElementById("tab-wizard"), tabC=document.getElementById("tab-chart");
+function showTab(chart){
+  tabW.setAttribute("aria-selected",chart?"false":"true");
+  tabC.setAttribute("aria-selected",chart?"true":"false");
+  document.getElementById("panel-wizard").hidden=chart;
+  document.getElementById("panel-chart").hidden=!chart;
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+tabW.addEventListener("click",function(){showTab(false);});
+tabC.addEventListener("click",function(){showTab(true);});
+
+render();
+})();
+</script>
+<footer style="max-width:1060px;margin:0 auto;padding:0 16px 28px;color:#7e8da1;font-size:.78rem;text-align:center;line-height:1.6">
+非公式ツール。基準: Warhammer 40,000 11版 Core Rules §13＋2026-12-09公式Update Log。公式ルールが優先します
+</footer>
+<script>
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
