@@ -232,6 +232,12 @@ table.mini td{color:var(--muted)} table.mini td strong{color:var(--ink)}
 .foot-note{color:var(--faint);font-size:.85rem;margin-top:22px;text-align:center}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+.install-help{max-width:1060px;margin:0 auto 18px;padding:0 16px}
+.install-help details{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:12px 16px}
+.install-help summary{cursor:pointer;font-weight:700;color:var(--amber)}
+.install-help p{margin:10px 0 4px;color:var(--muted);font-size:.92rem}
+.install-help ol{margin:6px 0 8px;padding-left:1.4em;color:var(--muted);font-size:.92rem}
 </style>
 </head>
 <body>
@@ -826,6 +832,24 @@ tabC.addEventListener("click",function(){showTab(true);});
 render();
 })();
 </script>
+<section class="install-help" id="installHelp">
+<details>
+<summary>ホーム画面への追加方法（アプリとして使う）</summary>
+<p><strong>iPhone / iPad</strong></p>
+<ol>
+<li>Safariでこのページを開く（Xなどのアプリ内ブラウザで開いている場合は、まずSafariで開き直してください）</li>
+<li>共有ボタン（□に↑のアイコン）をタップ</li>
+<li>「ホーム画面に追加」を選んで「追加」</li>
+</ol>
+<p><strong>Android</strong></p>
+<ol>
+<li>Chromeでこのページを開く</li>
+<li>右上のメニュー（︙）をタップ</li>
+<li>「ホーム画面に追加」または「アプリをインストール」を選ぶ</li>
+</ol>
+<p>追加後はホーム画面のアイコンから全画面で開けます。一度開いておけば、電波のない場所でも起動できます。</p>
+</details>
+</section>
 <footer style="max-width:1060px;margin:0 auto;padding:0 16px 28px;color:#7e8da1;font-size:.78rem;text-align:center;line-height:1.6">
 非公式ツール。基準: Warhammer 40,000 11版 Core Rules §13＋2026-12-09公式Update Log。公式ルールが優先します
 </footer>
@@ -834,6 +858,12 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener("load", function () {
     navigator.serviceWorker.register("./sw.js").catch(function () {});
   });
+}
+</script>
+<script>
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+  var ih = document.getElementById('installHelp');
+  if (ih) ih.style.display = 'none';
 }
 </script>
 </body>
