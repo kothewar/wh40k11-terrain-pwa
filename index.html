@@ -37,6 +37,7 @@ body{
   color:var(--ink);
   font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
   line-height:1.65;
+  padding-top:env(safe-area-inset-top,0px);
   padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
 }
 button{font:inherit;cursor:pointer}
@@ -53,7 +54,7 @@ button{font:inherit;cursor:pointer}
 .premise strong{color:var(--amber)}
 
 /* tabs */
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;position:sticky;top:8px;z-index:20}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;position:sticky;top:calc(8px + env(safe-area-inset-top,0px));z-index:20}
 .tabs button{
   min-height:52px;border-radius:14px;border:1px solid var(--line);
   background:rgba(23,31,43,.94);color:var(--muted);font-weight:700;font-size:1rem;
