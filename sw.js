@@ -1,12 +1,12 @@
 // Warhammer 40,000 11版 地形判定 PWA service worker
 // 内容を更新したら CACHE_NAME のバージョンを上げてください（古いキャッシュは自動で削除されます）。
-const CACHE_NAME = "wh40k11-terrain-v2";
+const CACHE_NAME = "wh40k11-terrain-v3";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
+  "./icons/icon-192-v2.png",
+  "./icons/icon-512-v2.png",
 ];
 
 self.addEventListener("install", (event) => {
