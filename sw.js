@@ -1,6 +1,6 @@
 // Warhammer 40,000 11版 地形判定 PWA service worker
 // 内容を更新したら CACHE_NAME のバージョンを上げてください（古いキャッシュは自動で削除されます）。
-const CACHE_NAME = "wh40k11-terrain-v5";
+const CACHE_NAME = "wh40k11-terrain-v6";
 const ASSETS = [
   "./",
   "./index.html",
